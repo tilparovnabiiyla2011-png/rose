@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Для тебя</title>
+  <title>для тебя 🌸</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
-      background: #050406;
+      background: #000000;
       overflow: hidden;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -25,266 +25,37 @@
       left: 14px;
       right: 14px;
       bottom: 18px;
-      background: rgba(18, 17, 22, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 10px 12px 12px;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
-      color: #d7d3e0;
+      background: rgba(24, 24, 27, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      padding: 10px 14px 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+      color: #e4e4e7;
       font-size: 11px;
-      line-height: 1.45;
+      line-height: 1.48;
       pointer-events: none;
-    }
-    .code-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: #8f8a9b;
-      font-size: 11px;
-      margin-bottom: 8px;
-    }
-    .dots { display: flex; gap: 6px; }
-    .dots span {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: rgba(255, 255, 255, 0.16);
-    }
-    .kw { color: #ff79b0; }
-    .fn { color: #7dd3fc; }
-    .str { color: #fda4af; }
-    .num { color: #fde68a; }
-  </style>
-</head>
-<body>
-  <canvas id="c"></canvas>
-
-  <div class="code-card">
-    <div class="code-top">
-      <div class="dots"><span></span><span></span><span></span></div>
-      <div>bloom.py — main</div>
-      <div>×</div>
-    </div>
-    <div><span class="kw">WORD</span> = <span class="str">"для тебя "</span></div>
-    <div><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):</div>
-    <div>&nbsp;&nbsp;phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.62</span></div>
-    <div>&nbsp;&nbsp;tilt = mix(<span class="num">0.15</span>, <span class="num">0.24</span> * layer + <span class="num">0.28</span>, bloom)</div>
-    <div>&nbsp;&nbsp;<span class="kw">return</span> <span class="fn">rotate</span>(phi, u, v, tilt)</div>
-  </div>
-
-  <script>
-    const canvas = document.getElementById("c");
-    const ctx = canvas.getContext("2d");
-    const WORD = "для тебя ";
-
-    // Слои розы: [количество лепестков, радиус, раскрытие, высота]
-    const LAYERS = [
-      [3, 0.24, 0.35, -0.18],
-      [4, 0.38, 0.58, -0.10],
-      [5, 0.54, 0.82,  0.00],
-      [6, 0.72, 1.08,  0.12],
-      [7, 0.90, 1.32,  0.25],
-      [7, 1.08, 1.52,  0.38]
-    ];
-
-    let w = 0, h = 0, dpr = 1;
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    resize();
-    window.addEventListener("resize", resize);
-
-    function easeOutCubic(x) {
-      return 1 - Math.pow(1 - x, 3);
-    }
-
-    function mix(a, b, t) {
-      return a + (b - a) * t;
-    }
-
-    // Предрасчитываем точки каждого лепестка в локальных координатах (u, v)
-    const U_STEPS = 14;
-    const V_STEPS = 10;
-    const basePetal = [];
-    for (let iu = 0; iu <= U_STEPS; iu++) {
-      const u = iu / U_STEPS; // 0 = основание, 1 = край лепестка
-      const width = Math.sin(u * Math.PI) * (0.55 + 0.45 * u);
-      for (let iv = 0; iv <= V_STEPS; iv++) {
-        const v = (iv / V_STEPS) * 2 - 1; // -1..1 по ширине лепестка
-        const x = v * width * 0.52;
-        const z = u * 0.78;
-        // Чашеобразный изгиб лепестка
-        const y = -Math.pow(u, 1.35) * 0.42 + (v * v) * 0.14 * u;
-        basePetal.push({ x, y, z, u, v });
-      }
-    }
-
-    const start = performance.now();
-    let charIndex = 0;
-
-    function frame(now) {
-      const elapsed = (now - start) / 1000;
-      const bloom = easeOutCubic(Math.min(1, elapsed / 3.4));
-      const yaw = elapsed * 0.48;
-      const pitch = 0.48; // лёгкий взгляд сверху, чтобы было видно раскрытие бутона
-
-      ctx.fillStyle = "#050406";
-      ctx.fillRect(0, 0, w, h);
-
-      // Мягкое свечение за цветком
-      const glow = ctx.createRadialGradient(w * 0.5, h * 0.40, 10, w * 0.5, h * 0.40, Math.min(w, h) * 0.42);
-      glow.addColorStop(0, "rgba(255, 64, 140, 0.14)");
-      glow.addColorStop(1, "rgba(5, 4, 6, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-      const cy = h * 0.41;
-      const scale = Math.min(w, h) * 0.25 * (0.55 + 0.45 * bloom);
-
-      const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
-      const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
-
-      const pts = [];
-      let idx = 0;
-
-      for (let l = 0; l < LAYERS.length; l++) {
-        const [petals, radius, openAmount, yOff] = LAYERS[l];
-        const layerBloom = Math.max(0, Math.min(1, (bloom * (LAYERS.length + 1.5) - l * 0.75) / 1.9));
-        if (layerBloom <= 0.01) continue;
-
-        const tilt = mix(0.18, openAmount * 0.85, layerBloom);
-        const cosTilt = Math.cos(tilt), sinTilt = Math.sin(tilt);
-
-        for (let p = 0; p < petals; p++) {
-          // Золотой/спиральный сдвиг между слоями
-          const phi = (p / petals) * Math.PI * 2 + l * 0.62;
-          const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
-
-          for (let k = 0; k < basePetal.length; k++) {
-            const b = basePetal[k];
-            // Раскрытие лепестка наружу
-            let lx = b.x;
-            let ly = b.y * cosTilt - b.z * sinTilt;
-            let lz = b.y * sinTilt + b.z * cosTilt;
-
-            // Масштабирование слоя
-            const rScale = radius * (0.35 + 0.65 * layerBloom);
-            lx *= rScale;
-            lz = lz * rScale + radius * 0.22 * layerBloom;
-            ly = ly * rScale + yOff * scale * 0.45;
-
-            // Поворот лепестка вокруг оси Y на его угол phi
-            let x1 = lx * cosPhi + lz * sinPhi;
-            let z1 = -lx * sinPhi + lz * cosPhi;
-            let y1 = ly;
-
-            // Общее вращение розы (yaw)
-            let x2 = x1 * cosYaw - z1 * sinYaw;
-            let z2 = x1 * sinYaw + z1 * cosYaw;
-            let y2 = y1;
-
-            // Наклон камеры (pitch)
-            let y3 = y2 * cosPitch - z2 * sinPitch;
-            let z3 = y2 * sinPitch + z2 * cosPitch;
-
-            const fov = 4.2;
-            const persp = fov / (fov + z3 + 1.4);
-            const sx = cx + x2 * scale * persp;
-            const sy = cy + y3 * scale * persp;
-
-            // Подсветка: края и внешняя сторона ярче, сердцевина глубже
-            const rim = Math.min(1, Math.abs(b.v) * 0.65 + b.u * 0.55);
-            const depthShade = Math.max(0.15, Math.min(1, 0.55 - z3 * 0.38));
-            const light = Math.max(0.18, Math.min(1, depthShade * (0.55 + 0.55 * rim)));
-
-            const ch = WORD[(idx++) % WORD.length];
-            pts.push({ z: z3, x: sx, y: sy, ch, light, persp, u: b.u });
-          }
-        }
-      }
-
-      pts.sort((a, b) => a.z - b.z);
-
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-
-      for (let i = 0; i < pts.length; i++) {
-        const pt = pts[i];
-        const size = Math.max(7, Math.min(14, 10.5 * pt.persp));
-        ctx.font = `600 ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-
-        const r = Math.round(150 + 105 * pt.light);
-        const g = Math.round(18 + 115 * Math.pow(pt.light, 2.4));
-        const b = Math.round(72 + 128 * pt.light);
-        const a = Math.max(0.18, Math.min(0.98, 0.25 + pt.light * 0.75));
-
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
-        ctx.fillText(pt.ch, pt.x, pt.y);
-      }
-
-      requestAnimationFrame(frame);
-    }
-
-    requestAnimationFrame(frame);
-  </script>
-</body>
-</html>
-<!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Для тебя</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: #050406;
       overflow: hidden;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    canvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      display: block;
-    }
-    .code-card {
-      position: fixed;
-      left: 14px;
-      right: 14px;
-      bottom: 18px;
-      background: rgba(18, 17, 22, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 10px 12px 12px;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
-      color: #d7d3e0;
-      font-size: 11px;
-      line-height: 1.45;
-      pointer-events: none;
     }
     .code-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      color: #8f8a9b;
+      color: #a1a1aa;
       font-size: 11px;
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
     .dots { display: flex; gap: 6px; }
     .dots span {
       width: 8px; height: 8px; border-radius: 50%;
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.18);
     }
+    .code-lines {
+      height: 76px;
+      overflow: hidden;
+      position: relative;
+    }
+    .code-track { will-change: transform; }
+    .line { white-space: pre; }
     .kw { color: #ff79b0; }
     .fn { color: #7dd3fc; }
     .str { color: #fda4af; }
@@ -300,36 +71,76 @@
       <div>bloom.py — main</div>
       <div>×</div>
     </div>
-    <div><span class="kw">WORD</span> = <span class="str">"для тебя "</span></div>
-    <div><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):</div>
-    <div>&nbsp;&nbsp;phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.62</span></div>
-    <div>&nbsp;&nbsp;tilt = mix(<span class="num">0.15</span>, <span class="num">0.24</span> * layer + <span class="num">0.28</span>, bloom)</div>
-    <div>&nbsp;&nbsp;<span class="kw">return</span> <span class="fn">rotate</span>(phi, u, v, tilt)</div>
+    <div class="code-lines">
+      <div class="code-track" id="codeTrack">
+        <div class="line"><span class="fn">screen</span> = screen(title=<span class="str">' для тебя '</span>)</div>
+        <div class="line"><span class="kw">while</span> screen.open:</div>
+        <div class="line">  t = screen.time % <span class="num">15</span></div>
+        <div class="line">  render(screen, t) <span class="kw">if</span> t &lt; <span class="num">10.6</span> <span class="kw">else</span> dissolve(screen)</div>
+        <div class="line">  screen.flip(fps=<span class="num">60</span>)</div>
+        <div class="line"><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):</div>
+        <div class="line">  k, length = LAYERS[layer]</div>
+        <div class="line">  phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span></div>
+        <div class="line">  tilt = mix(<span class="num">0.06</span>, <span class="num">0.30</span> * layer + <span class="num">0.21</span>, bloom)</div>
+        <div class="line">  a = tilt + curl(layer, bloom) * u * u</div>
+        <div class="line">  width = length * math.sin(math.pi * u) ** <span class="num">0.75</span></div>
+        <div class="line">  <span class="kw">return</span> rotate(phi, along(u * length, a), v * width)</div>
+        <div class="line"><span class="kw">def</span> <span class="fn">shade</span>(normal, light=(<span class="num">-0.45</span>, <span class="num">-0.70</span>, <span class="num">0.55</span>)):</div>
+        <div class="line">  diffuse = max(<span class="num">0.0</span>, dot(normal, light))</div>
+        <div class="line">  rim = (<span class="num">1</span> - abs(normal.y)) ** <span class="num">2</span> + <span class="num">0.35</span></div>
+        <div class="line">  <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim</div>
+        <div class="line"><span class="kw">def</span> <span class="fn">render</span>(screen, t):</div>
+        <div class="line">  bloom = ease(t * <span class="num">0.7</span> / <span class="num">4.3</span>)</div>
+        <div class="line">  zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> range(screen.rows)]</div>
+        <div class="line">  <span class="kw">for</span> layer, (k, _) <span class="kw">in</span> enumerate(LAYERS):</div>
+        <div class="line">    <span class="kw">for</span> i <span class="kw">in</span> range(k):</div>
+        <div class="line">      <span class="kw">for</span> u, v <span class="kw">in</span> grid(<span class="num">16</span>, <span class="num">13</span>):</div>
+        <div class="line">        p, n = petal(layer, i, u, v, bloom)</div>
+        <div class="line">        x, y, depth = project(p, yaw=t * <span class="num">0.45</span>)</div>
+        <div class="line">        <span class="kw">if</span> depth &lt; zbuf[y][x]:</div>
+        <div class="line">          zbuf[y][x] = depth</div>
+        <div class="line">          ch = WORD[(x + y + <span class="num">3</span>) % len(WORD)]</div>
+        <div class="line">          screen.put(x, y, ch, pink(shade(n)))</div>
+      </div>
+    </div>
   </div>
 
   <script>
     const canvas = document.getElementById("c");
     const ctx = canvas.getContext("2d");
-    const WORD = "для тебя ";
+    const codeTrack = document.getElementById("codeTrack");
 
-    // Слои розы: [количество лепестков, радиус, раскрытие, высота]
-    const LAYERS = [
-      [3, 0.24, 0.35, -0.18],
-      [4, 0.38, 0.58, -0.10],
-      [5, 0.54, 0.82,  0.00],
-      [6, 0.72, 1.08,  0.12],
-      [7, 0.90, 1.32,  0.25],
-      [7, 1.08, 1.52,  0.38]
+    const WORD = "для тебя ";
+    // Кольца лепестков от сердцевины к краю: [число лепестков, базовый радиус, длина, ширина, старт раскрытия]
+    const RINGS = [
+      { k: 4, r0: 0.10, len: 0.34, wid: 0.42, delay: 0.00, zBias: 0.10 },
+      { k: 5, r0: 0.14, len: 0.46, wid: 0.46, delay: 0.12, zBias: 0.22 },
+      { k: 6, r0: 0.19, len: 0.58, wid: 0.48, delay: 0.24, zBias: 0.36 },
+      { k: 7, r0: 0.25, len: 0.70, wid: 0.50, delay: 0.36, zBias: 0.52 },
+      { k: 8, r0: 0.32, len: 0.80, wid: 0.52, delay: 0.48, zBias: 0.70 }
     ];
 
-    let w = 0, h = 0, dpr = 1;
+    let vw = 0, vh = 0, dpr = 1;
+    let maskCanvas, maskCtx, textCanvas, textCtx;
+
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      canvas.width = Math.floor(vw * dpr);
+      canvas.height = Math.floor(vh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (!maskCanvas) {
+        maskCanvas = document.createElement("canvas");
+        maskCtx = maskCanvas.getContext("2d");
+        textCanvas = document.createElement("canvas");
+        textCtx = textCanvas.getContext("2d");
+      }
+      maskCanvas.width = canvas.width;
+      maskCanvas.height = canvas.height;
+      textCanvas.width = canvas.width;
+      textCanvas.height = canvas.height;
     }
     resize();
     window.addEventListener("resize", resize);
@@ -338,129 +149,170 @@
       return 1 - Math.pow(1 - x, 3);
     }
 
-    function mix(a, b, t) {
-      return a + (b - a) * t;
-    }
+    function drawPetalPath(g, cx, cy, angle, innerR, length, width, cup) {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(angle);
 
-    // Предрасчитываем точки каждого лепестка в локальных координатах (u, v)
-    const U_STEPS = 14;
-    const V_STEPS = 10;
-    const basePetal = [];
-    for (let iu = 0; iu <= U_STEPS; iu++) {
-      const u = iu / U_STEPS; // 0 = основание, 1 = край лепестка
-      const width = Math.sin(u * Math.PI) * (0.55 + 0.45 * u);
-      for (let iv = 0; iv <= V_STEPS; iv++) {
-        const v = (iv / V_STEPS) * 2 - 1; // -1..1 по ширине лепестка
-        const x = v * width * 0.52;
-        const z = u * 0.78;
-        // Чашеобразный изгиб лепестка
-        const y = -Math.pow(u, 1.35) * 0.42 + (v * v) * 0.14 * u;
-        basePetal.push({ x, y, z, u, v });
-      }
+      const tipR = innerR + length;
+      const midR = innerR + length * 0.62;
+      const spread = width * (0.72 + 0.28 * cup);
+
+      g.beginPath();
+      g.moveTo(innerR * 0.75, -width * 0.14);
+      g.bezierCurveTo(
+        innerR + length * 0.22, -spread * 0.92,
+        midR + length * 0.14, -spread * 1.05,
+        tipR, -width * 0.24
+      );
+      // Лёгкая выемка/волна на кончике лепестка как у настоящей розы
+      g.quadraticCurveTo(
+        tipR + length * 0.04, 0,
+        tipR, width * 0.24
+      );
+      g.bezierCurveTo(
+        midR + length * 0.14, spread * 1.05,
+        innerR + length * 0.22, spread * 0.92,
+        innerR * 0.75, width * 0.14
+      );
+      g.closePath();
+      g.restore();
     }
 
     const start = performance.now();
-    let charIndex = 0;
 
     function frame(now) {
-      const elapsed = (now - start) / 1000;
-      const bloom = easeOutCubic(Math.min(1, elapsed / 3.4));
-      const yaw = elapsed * 0.48;
-      const pitch = 0.48; // лёгкий взгляд сверху, чтобы было видно раскрытие бутона
+      const t = ((now - start) / 1000) % 16;
+      const bloom = easeOutCubic(Math.min(1, t / 3.8));
+      const dissolve = t > 12.6 ? Math.min(1, (t - 12.6) / 3.0) : 0;
+      const spin = t * 0.22;
 
-      ctx.fillStyle = "#050406";
-      ctx.fillRect(0, 0, w, h);
+      // Скролл кода в нижней карточке
+      const trackHeight = Math.max(1, codeTrack.scrollHeight - 76);
+      const scrollY = ((t * 13) % (trackHeight + 24)) - 8;
+      codeTrack.style.transform = `translateY(${-Math.max(0, Math.min(trackHeight, scrollY))}px)`;
 
-      // Мягкое свечение за цветком
-      const glow = ctx.createRadialGradient(w * 0.5, h * 0.40, 10, w * 0.5, h * 0.40, Math.min(w, h) * 0.42);
-      glow.addColorStop(0, "rgba(255, 64, 140, 0.14)");
-      glow.addColorStop(1, "rgba(5, 4, 6, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
+      // 1. Рисуем сплошное текстовое поле из повторяющегося "для тебя "
+      textCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      textCtx.clearRect(0, 0, vw, vh);
 
-      const cx = w * 0.5;
-      const cy = h * 0.41;
-      const scale = Math.min(w, h) * 0.25 * (0.55 + 0.45 * bloom);
+      const fontSize = Math.max(8.5, Math.min(11.5, vw / 42));
+      const lineH = fontSize * 1.08;
+      textCtx.font = `700 ${fontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      textCtx.textBaseline = "top";
 
-      const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
-      const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
+      const unitW = textCtx.measureText(WORD).width;
+      const areaH = vh - 135;
 
-      const pts = [];
-      let idx = 0;
-
-      for (let l = 0; l < LAYERS.length; l++) {
-        const [petals, radius, openAmount, yOff] = LAYERS[l];
-        const layerBloom = Math.max(0, Math.min(1, (bloom * (LAYERS.length + 1.5) - l * 0.75) / 1.9));
-        if (layerBloom <= 0.01) continue;
-
-        const tilt = mix(0.18, openAmount * 0.85, layerBloom);
-        const cosTilt = Math.cos(tilt), sinTilt = Math.sin(tilt);
-
-        for (let p = 0; p < petals; p++) {
-          // Золотой/спиральный сдвиг между слоями
-          const phi = (p / petals) * Math.PI * 2 + l * 0.62;
-          const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
-
-          for (let k = 0; k < basePetal.length; k++) {
-            const b = basePetal[k];
-            // Раскрытие лепестка наружу
-            let lx = b.x;
-            let ly = b.y * cosTilt - b.z * sinTilt;
-            let lz = b.y * sinTilt + b.z * cosTilt;
-
-            // Масштабирование слоя
-            const rScale = radius * (0.35 + 0.65 * layerBloom);
-            lx *= rScale;
-            lz = lz * rScale + radius * 0.22 * layerBloom;
-            ly = ly * rScale + yOff * scale * 0.45;
-
-            // Поворот лепестка вокруг оси Y на его угол phi
-            let x1 = lx * cosPhi + lz * sinPhi;
-            let z1 = -lx * sinPhi + lz * cosPhi;
-            let y1 = ly;
-
-            // Общее вращение розы (yaw)
-            let x2 = x1 * cosYaw - z1 * sinYaw;
-            let z2 = x1 * sinYaw + z1 * cosYaw;
-            let y2 = y1;
-
-            // Наклон камеры (pitch)
-            let y3 = y2 * cosPitch - z2 * sinPitch;
-            let z3 = y2 * sinPitch + z2 * cosPitch;
-
-            const fov = 4.2;
-            const persp = fov / (fov + z3 + 1.4);
-            const sx = cx + x2 * scale * persp;
-            const sy = cy + y3 * scale * persp;
-
-            // Подсветка: края и внешняя сторона ярче, сердцевина глубже
-            const rim = Math.min(1, Math.abs(b.v) * 0.65 + b.u * 0.55);
-            const depthShade = Math.max(0.15, Math.min(1, 0.55 - z3 * 0.38));
-            const light = Math.max(0.18, Math.min(1, depthShade * (0.55 + 0.55 * rim)));
-
-            const ch = WORD[(idx++) % WORD.length];
-            pts.push({ z: z3, x: sx, y: sy, ch, light, persp, u: b.u });
-          }
+      for (let row = 0, y = 12; y < areaH; row++, y += lineH) {
+        const shift = ((row * 19 + t * 18) % unitW);
+        let x = -shift;
+        let col = 0;
+        while (x < vw + unitW) {
+          const ch = WORD[col % WORD.length];
+          const wave = 0.5 + 0.5 * Math.sin(row * 0.45 + col * 0.35 - t * 2.2);
+          const r = Math.round(170 + 85 * wave);
+          const g = Math.round(24 + 135 * wave * wave);
+          const b = Math.round(82 + 138 * wave);
+          textCtx.fillStyle = `rgb(${r},${g},${b})`;
+          textCtx.fillText(ch, x, y);
+          x += fontSize * 0.62;
+          col++;
         }
       }
 
-      pts.sort((a, b) => a.z - b.z);
+      // 2. Собираем маску лепестков розы с затенением между слоями
+      maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      maskCtx.clearRect(0, 0, vw, vh);
 
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      const cx = vw * 0.5;
+      const cy = areaH * 0.52;
+      const baseR = Math.min(vw * 0.44, areaH * 0.46) * (0.45 + 0.55 * bloom);
 
-      for (let i = 0; i < pts.length; i++) {
-        const pt = pts[i];
-        const size = Math.max(7, Math.min(14, 10.5 * pt.persp));
-        ctx.font = `600 ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      // Внешние слои рисуем первыми, внутренние поверх (как вид сверху в бутон)
+      for (let rIdx = RINGS.length - 1; rIdx >= 0; rIdx--) {
+        const ring = RINGS[rIdx];
+        const localB = easeOutCubic(Math.max(0, Math.min(1, (bloom * 1.45) - ring.delay)));
+        if (localB <= 0.01) continue;
 
-        const r = Math.round(150 + 105 * pt.light);
-        const g = Math.round(18 + 115 * Math.pow(pt.light, 2.4));
-        const b = Math.round(72 + 128 * pt.light);
-        const a = Math.max(0.18, Math.min(0.98, 0.25 + pt.light * 0.75));
+        const innerR = baseR * ring.r0 * (0.65 + 0.35 * localB);
+        const len = baseR * ring.len * localB;
+        const wid = baseR * ring.wid * localB;
+        const ringAngle = spin * (rIdx % 2 === 0 ? 1 : -0.75) + rIdx * 0.55;
 
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
-        ctx.fillText(pt.ch, pt.x, pt.y);
+        for (let i = 0; i < ring.k; i++) {
+          const angle = ringAngle + (i / ring.k) * Math.PI * 2;
+          const scatter = dissolve * (18 + i * 7 + rIdx * 9);
+          const px = cx + Math.cos(angle) * scatter;
+          const py = cy + Math.sin(angle) * scatter;
+
+          // Тёмная тень под лепестком
+          maskCtx.save();
+          drawPetalPath(maskCtx, px + Math.cos(angle) * 3, py + Math.sin(angle) * 3, angle, innerR, len * 1.03, wid * 1.04, localB);
+          maskCtx.fillStyle = "rgba(35, 4, 18, 0.85)";
+          maskCtx.fill();
+          maskCtx.restore();
+
+          // Тело лепестка с градиентом от тёмного основания к яркому краю
+          const tipX = px + Math.cos(angle) * (innerR + len);
+          const tipY = py + Math.sin(angle) * (innerR + len);
+          const grad = maskCtx.createLinearGradient(px, py, tipX, tipY);
+          grad.addColorStop(0.0, "rgba(70, 10, 36, 0.88)");
+          grad.addColorStop(0.45, "rgba(215, 55, 130, 0.96)");
+          grad.addColorStop(0.85, "rgba(255, 145, 198, 0.99)");
+          grad.addColorStop(1.0, "rgba(255, 225, 240, 1.0)");
+
+          drawPetalPath(maskCtx, px, py, angle, innerR, len, wid, localB);
+          maskCtx.fillStyle = grad;
+          maskCtx.fill();
+
+          // Тонкий светлый ободок края лепестка
+          maskCtx.lineWidth = 1.2;
+          maskCtx.strokeStyle = "rgba(255, 210, 232, 0.55)";
+          maskCtx.stroke();
+        }
+      }
+
+      // Тёмная сердцевина бутона
+      maskCtx.beginPath();
+      maskCtx.arc(cx, cy, baseR * 0.11 * bloom, 0, Math.PI * 2);
+      maskCtx.fillStyle = "rgba(18, 2, 10, 0.95)";
+      maskCtx.fill();
+
+      // 3. Пересекаем текстовое поле с маской лепестков
+      textCtx.save();
+      textCtx.setTransform(1, 0, 0, 1, 0, 0);
+      textCtx.globalCompositeOperation = "destination-in";
+      textCtx.drawImage(maskCanvas, 0, 0);
+      textCtx.restore();
+
+      // 4. Финальный композит на чёрном фоне
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Мягкое свечение позади цветка
+      const glow = ctx.createRadialGradient(cx, cy, 6, cx, cy, baseR * 1.35);
+      glow.addColorStop(0, "rgba(235, 52, 128, 0.22)");
+      glow.addColorStop(0.6, "rgba(110, 14, 58, 0.08)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, vw, vh);
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1 - dissolve * 0.9;
+      ctx.drawImage(textCanvas, 0, 0);
+      ctx.restore();
+
+      // Жёлтая искорка в центре как на видео
+      if (bloom > 0.45 && dissolve < 0.5) {
+        const pulse = 0.55 + 0.45 * Math.sin(t * 6);
+        ctx.fillStyle = `rgba(255, 224, 110, ${pulse.toFixed(2)})`;
+        ctx.font = `700 ${Math.round(fontSize * 1.1)}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✦", cx, cy);
       }
 
       requestAnimationFrame(frame);
