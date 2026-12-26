@@ -2,136 +2,192 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Для тебя</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
-      background: #0b070d;
+      background: #050406;
       overflow: hidden;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     canvas {
+      position: fixed;
+      inset: 0;
       width: 100vw;
       height: 100vh;
       display: block;
     }
-    .caption {
+    .code-card {
       position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      color: rgba(255, 190, 215, 0.85);
-      font-size: 14px;
-      letter-spacing: 0.18em;
-      text-transform: lowercase;
+      left: 14px;
+      right: 14px;
+      bottom: 18px;
+      background: rgba(18, 17, 22, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 12px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+      color: #d7d3e0;
+      font-size: 11px;
+      line-height: 1.45;
       pointer-events: none;
     }
+    .code-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #8f8a9b;
+      font-size: 11px;
+      margin-bottom: 8px;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots span {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .kw { color: #ff79b0; }
+    .fn { color: #7dd3fc; }
+    .str { color: #fda4af; }
+    .num { color: #fde68a; }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div class="caption">для тебя</div>
+
+  <div class="code-card">
+    <div class="code-top">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <div>bloom.py — main</div>
+      <div>×</div>
+    </div>
+    <div><span class="kw">WORD</span> = <span class="str">"для тебя "</span></div>
+    <div><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):</div>
+    <div>&nbsp;&nbsp;phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span></div>
+    <div>&nbsp;&nbsp;tilt = mix(<span class="num">0.06</span>, <span class="num">0.30</span> * layer + <span class="num">0.21</span>, bloom)</div>
+    <div>&nbsp;&nbsp;<span class="kw">return</span> <span class="fn">rotate</span>(phi, u, v, tilt)</div>
+  </div>
 
   <script>
     const canvas = document.getElementById("c");
     const ctx = canvas.getContext("2d");
     const WORD = "для тебя ";
 
+    const LAYERS = [
+      [3, 0.28],
+      [4, 0.40],
+      [5, 0.54],
+      [5, 0.68],
+      [6, 0.84],
+      [6, 1.00]
+    ];
+
+    let w = 0, h = 0, dpr = 1;
     function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
     window.addEventListener("resize", resize);
 
-    let t = 0;
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
 
-    function draw() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      ctx.fillStyle = "#0b070d";
+    function mix(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    let start = performance.now();
+
+    function frame(now) {
+      const elapsed = (now - start) / 1000;
+      const bloom = easeOutCubic(Math.min(1, elapsed / 3.2));
+      const yaw = elapsed * 0.55;
+
+      ctx.fillStyle = "#050406";
       ctx.fillRect(0, 0, w, h);
 
-      const bloom = 0.55 + 0.45 * Math.sin(t * 0.9);
-      const rotY = t * 0.45;
-      const scale = Math.min(w, h) * 0.34;
-      const cx = w / 2;
-      const cy = h / 2 + 12;
+      const cx = w * 0.5;
+      const cy = h * 0.42;
+      const scale = Math.min(w, h) * 0.27 * (0.35 + 0.65 * bloom);
 
-      const points = [];
-      const layers = 5;
-      const petalsPerLayer = 6;
-      const steps = 28;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
 
-      for (let l = 0; l < layers; l++) {
-        const layerRatio = l / (layers - 1);
-        const openAngle = 0.35 + layerRatio * (0.65 + bloom * 0.55);
-        const radiusBase = 0.18 + layerRatio * 0.72;
+      const particles = [];
 
-        for (let p = 0; p < petalsPerLayer; p++) {
-          const basePhi = (p / petalsPerLayer) * Math.PI * 2 + l * 0.55;
+      for (let l = 0; l < LAYERS.length; l++) {
+        const [petals, radius] = LAYERS[l];
+        const layerBloom = Math.max(0, Math.min(1, (bloom * (LAYERS.length + 1) - l) / 2.2));
+        if (layerBloom <= 0) continue;
 
-          for (let s = 0; s <= steps; s++) {
-            const u = s / steps;
-            const theta = u * Math.PI * 0.85;
-            const r = radiusBase * Math.sin(theta) * (0.7 + 0.3 * Math.sin(u * Math.PI));
-            const cup = Math.pow(u, 1.4) * openAngle;
+        const r = radius * scale * layerBloom;
+        const count = petals * 36;
 
-            let x = r * Math.cos(basePhi);
-            let z = r * Math.sin(basePhi);
-            let y = -Math.cos(theta) * (0.45 + layerRatio * 0.55) + cup * 0.35;
+        for (let i = 0; i < count; i++) {
+          const frac = i / count;
+          const theta = frac * Math.PI * 2;
+          const petalWave = Math.pow(Math.abs(Math.sin(theta * petals * 0.5)), 0.72);
+          const cup = (l / LAYERS.length);
+          const rad = r * (0.32 + 0.68 * petalWave);
 
-            // Вращение вокруг оси Y
-            const cosR = Math.cos(rotY);
-            const sinR = Math.sin(rotY);
-            const rx = x * cosR - z * sinR;
-            const rz = x * sinR + z * cosR;
+          let x = Math.cos(theta) * rad;
+          let z = Math.sin(theta) * rad;
+          let y = (cup * cup * 0.68 - 0.35) * scale * layerBloom - petalWave * 18 * cup;
 
-            const fov = 2.6;
-            const depth = rz + fov;
-            const proj = fov / Math.max(depth, 0.4);
+          const tilt = mix(0.12, 0.55 + cup * 0.35, layerBloom);
+          const y2 = y * Math.cos(tilt) - z * Math.sin(tilt);
+          const z2 = y * Math.sin(tilt) + z * Math.cos(tilt);
 
-            const sx = cx + rx * scale * proj;
-            const sy = cy + y * scale * proj;
+          const rx = x * cosY - z2 * sinY;
+          const rz = x * sinY + z2 * cosY;
 
-            const light = Math.max(0.2, Math.min(1, 0.55 + 0.45 * (rx * 0.5 - y * 0.6 + rz * 0.4)));
-            points.push({ sx, sy, rz, light, idx: l * 100 + p * 30 + s });
-          }
+          const persp = 520 / (520 + rz + scale * 0.9);
+          const sx = cx + rx * persp;
+          const sy = cy + y2 * persp;
+
+          const light = Math.max(0.18, Math.min(1, 0.45 + 0.55 * ((rz / (scale + 1)) * 0.7 + petalWave * 0.45)));
+          const ch = WORD[i % WORD.length];
+
+          particles.push({ z: rz, x: sx, y: sy, ch, light, persp, cup });
         }
       }
 
-      // Сортировка от дальних точек к ближним (аналог z-буфера)
-      points.sort((a, b) => a.rz - b.rz);
+      particles.sort((a, b) => a.z - b.z);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      for (let i = 0; i < points.length; i++) {
-        const pt = points[i];
-        const ch = WORD[pt.idx % WORD.length];
-        const size = Math.max(9, Math.min(18, 10 + (pt.rz + 1) * 4));
-        ctx.font = `600 ${size.toFixed(0)}px ui-monospace, monospace`;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const size = Math.max(7, Math.min(15, 11 * p.persp));
+        ctx.font = `600 ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
 
-        const hue = 335 + pt.light * 18;
-        const sat = 85;
-        const lum = 36 + pt.light * 44;
-        ctx.fillStyle = `hsla(${hue}, ${sat}%, ${lum}%, ${0.45 + pt.light * 0.55})`;
-        ctx.fillText(ch, pt.sx, pt.sy);
+        const red = Math.round(160 + 95 * p.light);
+        const green = Math.round(22 + 95 * Math.pow(p.light, 2.2));
+        const blue = Math.round(78 + 115 * p.light);
+        const alpha = Math.max(0.16, Math.min(0.98, 0.25 + p.light * 0.75));
+
+        ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(2)})`;
+        ctx.fillText(p.ch, p.x, p.y);
       }
 
-      t += 0.025;
-      requestAnimationFrame(draw);
+      requestAnimationFrame(frame);
     }
 
-    draw();
+    requestAnimationFrame(frame);
   </script>
 </body>
 </html>
