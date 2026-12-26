@@ -11,10 +11,6 @@
       height: 100%;
       background: #050406;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     canvas {
@@ -70,8 +66,8 @@
     </div>
     <div><span class="kw">WORD</span> = <span class="str">"для тебя "</span></div>
     <div><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):</div>
-    <div>&nbsp;&nbsp;phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span></div>
-    <div>&nbsp;&nbsp;tilt = mix(<span class="num">0.06</span>, <span class="num">0.30</span> * layer + <span class="num">0.21</span>, bloom)</div>
+    <div>&nbsp;&nbsp;phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.62</span></div>
+    <div>&nbsp;&nbsp;tilt = mix(<span class="num">0.15</span>, <span class="num">0.24</span> * layer + <span class="num">0.28</span>, bloom)</div>
     <div>&nbsp;&nbsp;<span class="kw">return</span> <span class="fn">rotate</span>(phi, u, v, tilt)</div>
   </div>
 
@@ -80,13 +76,14 @@
     const ctx = canvas.getContext("2d");
     const WORD = "для тебя ";
 
+    // Слои розы: [количество лепестков, радиус, раскрытие, высота]
     const LAYERS = [
-      [3, 0.28],
-      [4, 0.40],
-      [5, 0.54],
-      [5, 0.68],
-      [6, 0.84],
-      [6, 1.00]
+      [3, 0.24, 0.35, -0.18],
+      [4, 0.38, 0.58, -0.10],
+      [5, 0.54, 0.82,  0.00],
+      [6, 0.72, 1.08,  0.12],
+      [7, 0.90, 1.32,  0.25],
+      [7, 1.08, 1.52,  0.38]
     ];
 
     let w = 0, h = 0, dpr = 1;
@@ -109,79 +106,361 @@
       return a + (b - a) * t;
     }
 
-    let start = performance.now();
+    // Предрасчитываем точки каждого лепестка в локальных координатах (u, v)
+    const U_STEPS = 14;
+    const V_STEPS = 10;
+    const basePetal = [];
+    for (let iu = 0; iu <= U_STEPS; iu++) {
+      const u = iu / U_STEPS; // 0 = основание, 1 = край лепестка
+      const width = Math.sin(u * Math.PI) * (0.55 + 0.45 * u);
+      for (let iv = 0; iv <= V_STEPS; iv++) {
+        const v = (iv / V_STEPS) * 2 - 1; // -1..1 по ширине лепестка
+        const x = v * width * 0.52;
+        const z = u * 0.78;
+        // Чашеобразный изгиб лепестка
+        const y = -Math.pow(u, 1.35) * 0.42 + (v * v) * 0.14 * u;
+        basePetal.push({ x, y, z, u, v });
+      }
+    }
+
+    const start = performance.now();
+    let charIndex = 0;
 
     function frame(now) {
       const elapsed = (now - start) / 1000;
-      const bloom = easeOutCubic(Math.min(1, elapsed / 3.2));
-      const yaw = elapsed * 0.55;
+      const bloom = easeOutCubic(Math.min(1, elapsed / 3.4));
+      const yaw = elapsed * 0.48;
+      const pitch = 0.48; // лёгкий взгляд сверху, чтобы было видно раскрытие бутона
 
       ctx.fillStyle = "#050406";
       ctx.fillRect(0, 0, w, h);
 
+      // Мягкое свечение за цветком
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.40, 10, w * 0.5, h * 0.40, Math.min(w, h) * 0.42);
+      glow.addColorStop(0, "rgba(255, 64, 140, 0.14)");
+      glow.addColorStop(1, "rgba(5, 4, 6, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
       const cx = w * 0.5;
-      const cy = h * 0.42;
-      const scale = Math.min(w, h) * 0.27 * (0.35 + 0.65 * bloom);
+      const cy = h * 0.41;
+      const scale = Math.min(w, h) * 0.25 * (0.55 + 0.45 * bloom);
 
-      const cosY = Math.cos(yaw);
-      const sinY = Math.sin(yaw);
+      const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+      const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
 
-      const particles = [];
+      const pts = [];
+      let idx = 0;
 
       for (let l = 0; l < LAYERS.length; l++) {
-        const [petals, radius] = LAYERS[l];
-        const layerBloom = Math.max(0, Math.min(1, (bloom * (LAYERS.length + 1) - l) / 2.2));
-        if (layerBloom <= 0) continue;
+        const [petals, radius, openAmount, yOff] = LAYERS[l];
+        const layerBloom = Math.max(0, Math.min(1, (bloom * (LAYERS.length + 1.5) - l * 0.75) / 1.9));
+        if (layerBloom <= 0.01) continue;
 
-        const r = radius * scale * layerBloom;
-        const count = petals * 36;
+        const tilt = mix(0.18, openAmount * 0.85, layerBloom);
+        const cosTilt = Math.cos(tilt), sinTilt = Math.sin(tilt);
 
-        for (let i = 0; i < count; i++) {
-          const frac = i / count;
-          const theta = frac * Math.PI * 2;
-          const petalWave = Math.pow(Math.abs(Math.sin(theta * petals * 0.5)), 0.72);
-          const cup = (l / LAYERS.length);
-          const rad = r * (0.32 + 0.68 * petalWave);
+        for (let p = 0; p < petals; p++) {
+          // Золотой/спиральный сдвиг между слоями
+          const phi = (p / petals) * Math.PI * 2 + l * 0.62;
+          const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
 
-          let x = Math.cos(theta) * rad;
-          let z = Math.sin(theta) * rad;
-          let y = (cup * cup * 0.68 - 0.35) * scale * layerBloom - petalWave * 18 * cup;
+          for (let k = 0; k < basePetal.length; k++) {
+            const b = basePetal[k];
+            // Раскрытие лепестка наружу
+            let lx = b.x;
+            let ly = b.y * cosTilt - b.z * sinTilt;
+            let lz = b.y * sinTilt + b.z * cosTilt;
 
-          const tilt = mix(0.12, 0.55 + cup * 0.35, layerBloom);
-          const y2 = y * Math.cos(tilt) - z * Math.sin(tilt);
-          const z2 = y * Math.sin(tilt) + z * Math.cos(tilt);
+            // Масштабирование слоя
+            const rScale = radius * (0.35 + 0.65 * layerBloom);
+            lx *= rScale;
+            lz = lz * rScale + radius * 0.22 * layerBloom;
+            ly = ly * rScale + yOff * scale * 0.45;
 
-          const rx = x * cosY - z2 * sinY;
-          const rz = x * sinY + z2 * cosY;
+            // Поворот лепестка вокруг оси Y на его угол phi
+            let x1 = lx * cosPhi + lz * sinPhi;
+            let z1 = -lx * sinPhi + lz * cosPhi;
+            let y1 = ly;
 
-          const persp = 520 / (520 + rz + scale * 0.9);
-          const sx = cx + rx * persp;
-          const sy = cy + y2 * persp;
+            // Общее вращение розы (yaw)
+            let x2 = x1 * cosYaw - z1 * sinYaw;
+            let z2 = x1 * sinYaw + z1 * cosYaw;
+            let y2 = y1;
 
-          const light = Math.max(0.18, Math.min(1, 0.45 + 0.55 * ((rz / (scale + 1)) * 0.7 + petalWave * 0.45)));
-          const ch = WORD[i % WORD.length];
+            // Наклон камеры (pitch)
+            let y3 = y2 * cosPitch - z2 * sinPitch;
+            let z3 = y2 * sinPitch + z2 * cosPitch;
 
-          particles.push({ z: rz, x: sx, y: sy, ch, light, persp, cup });
+            const fov = 4.2;
+            const persp = fov / (fov + z3 + 1.4);
+            const sx = cx + x2 * scale * persp;
+            const sy = cy + y3 * scale * persp;
+
+            // Подсветка: края и внешняя сторона ярче, сердцевина глубже
+            const rim = Math.min(1, Math.abs(b.v) * 0.65 + b.u * 0.55);
+            const depthShade = Math.max(0.15, Math.min(1, 0.55 - z3 * 0.38));
+            const light = Math.max(0.18, Math.min(1, depthShade * (0.55 + 0.55 * rim)));
+
+            const ch = WORD[(idx++) % WORD.length];
+            pts.push({ z: z3, x: sx, y: sy, ch, light, persp, u: b.u });
+          }
         }
       }
 
-      particles.sort((a, b) => a.z - b.z);
+      pts.sort((a, b) => a.z - b.z);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const size = Math.max(7, Math.min(15, 11 * p.persp));
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        const size = Math.max(7, Math.min(14, 10.5 * pt.persp));
         ctx.font = `600 ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
 
-        const red = Math.round(160 + 95 * p.light);
-        const green = Math.round(22 + 95 * Math.pow(p.light, 2.2));
-        const blue = Math.round(78 + 115 * p.light);
-        const alpha = Math.max(0.16, Math.min(0.98, 0.25 + p.light * 0.75));
+        const r = Math.round(150 + 105 * pt.light);
+        const g = Math.round(18 + 115 * Math.pow(pt.light, 2.4));
+        const b = Math.round(72 + 128 * pt.light);
+        const a = Math.max(0.18, Math.min(0.98, 0.25 + pt.light * 0.75));
 
-        ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(2)})`;
-        ctx.fillText(p.ch, p.x, p.y);
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+        ctx.fillText(pt.ch, pt.x, pt.y);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Для тебя</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050406;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    .code-card {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 18px;
+      background: rgba(18, 17, 22, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 12px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+      color: #d7d3e0;
+      font-size: 11px;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+    .code-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #8f8a9b;
+      font-size: 11px;
+      margin-bottom: 8px;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots span {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .kw { color: #ff79b0; }
+    .fn { color: #7dd3fc; }
+    .str { color: #fda4af; }
+    .num { color: #fde68a; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="code-card">
+    <div class="code-top">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <div>bloom.py — main</div>
+      <div>×</div>
+    </div>
+    <div><span class="kw">WORD</span> = <span class="str">"для тебя "</span></div>
+    <div><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):</div>
+    <div>&nbsp;&nbsp;phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.62</span></div>
+    <div>&nbsp;&nbsp;tilt = mix(<span class="num">0.15</span>, <span class="num">0.24</span> * layer + <span class="num">0.28</span>, bloom)</div>
+    <div>&nbsp;&nbsp;<span class="kw">return</span> <span class="fn">rotate</span>(phi, u, v, tilt)</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const WORD = "для тебя ";
+
+    // Слои розы: [количество лепестков, радиус, раскрытие, высота]
+    const LAYERS = [
+      [3, 0.24, 0.35, -0.18],
+      [4, 0.38, 0.58, -0.10],
+      [5, 0.54, 0.82,  0.00],
+      [6, 0.72, 1.08,  0.12],
+      [7, 0.90, 1.32,  0.25],
+      [7, 1.08, 1.52,  0.38]
+    ];
+
+    let w = 0, h = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function mix(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    // Предрасчитываем точки каждого лепестка в локальных координатах (u, v)
+    const U_STEPS = 14;
+    const V_STEPS = 10;
+    const basePetal = [];
+    for (let iu = 0; iu <= U_STEPS; iu++) {
+      const u = iu / U_STEPS; // 0 = основание, 1 = край лепестка
+      const width = Math.sin(u * Math.PI) * (0.55 + 0.45 * u);
+      for (let iv = 0; iv <= V_STEPS; iv++) {
+        const v = (iv / V_STEPS) * 2 - 1; // -1..1 по ширине лепестка
+        const x = v * width * 0.52;
+        const z = u * 0.78;
+        // Чашеобразный изгиб лепестка
+        const y = -Math.pow(u, 1.35) * 0.42 + (v * v) * 0.14 * u;
+        basePetal.push({ x, y, z, u, v });
+      }
+    }
+
+    const start = performance.now();
+    let charIndex = 0;
+
+    function frame(now) {
+      const elapsed = (now - start) / 1000;
+      const bloom = easeOutCubic(Math.min(1, elapsed / 3.4));
+      const yaw = elapsed * 0.48;
+      const pitch = 0.48; // лёгкий взгляд сверху, чтобы было видно раскрытие бутона
+
+      ctx.fillStyle = "#050406";
+      ctx.fillRect(0, 0, w, h);
+
+      // Мягкое свечение за цветком
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.40, 10, w * 0.5, h * 0.40, Math.min(w, h) * 0.42);
+      glow.addColorStop(0, "rgba(255, 64, 140, 0.14)");
+      glow.addColorStop(1, "rgba(5, 4, 6, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.41;
+      const scale = Math.min(w, h) * 0.25 * (0.55 + 0.45 * bloom);
+
+      const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+      const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
+
+      const pts = [];
+      let idx = 0;
+
+      for (let l = 0; l < LAYERS.length; l++) {
+        const [petals, radius, openAmount, yOff] = LAYERS[l];
+        const layerBloom = Math.max(0, Math.min(1, (bloom * (LAYERS.length + 1.5) - l * 0.75) / 1.9));
+        if (layerBloom <= 0.01) continue;
+
+        const tilt = mix(0.18, openAmount * 0.85, layerBloom);
+        const cosTilt = Math.cos(tilt), sinTilt = Math.sin(tilt);
+
+        for (let p = 0; p < petals; p++) {
+          // Золотой/спиральный сдвиг между слоями
+          const phi = (p / petals) * Math.PI * 2 + l * 0.62;
+          const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
+
+          for (let k = 0; k < basePetal.length; k++) {
+            const b = basePetal[k];
+            // Раскрытие лепестка наружу
+            let lx = b.x;
+            let ly = b.y * cosTilt - b.z * sinTilt;
+            let lz = b.y * sinTilt + b.z * cosTilt;
+
+            // Масштабирование слоя
+            const rScale = radius * (0.35 + 0.65 * layerBloom);
+            lx *= rScale;
+            lz = lz * rScale + radius * 0.22 * layerBloom;
+            ly = ly * rScale + yOff * scale * 0.45;
+
+            // Поворот лепестка вокруг оси Y на его угол phi
+            let x1 = lx * cosPhi + lz * sinPhi;
+            let z1 = -lx * sinPhi + lz * cosPhi;
+            let y1 = ly;
+
+            // Общее вращение розы (yaw)
+            let x2 = x1 * cosYaw - z1 * sinYaw;
+            let z2 = x1 * sinYaw + z1 * cosYaw;
+            let y2 = y1;
+
+            // Наклон камеры (pitch)
+            let y3 = y2 * cosPitch - z2 * sinPitch;
+            let z3 = y2 * sinPitch + z2 * cosPitch;
+
+            const fov = 4.2;
+            const persp = fov / (fov + z3 + 1.4);
+            const sx = cx + x2 * scale * persp;
+            const sy = cy + y3 * scale * persp;
+
+            // Подсветка: края и внешняя сторона ярче, сердцевина глубже
+            const rim = Math.min(1, Math.abs(b.v) * 0.65 + b.u * 0.55);
+            const depthShade = Math.max(0.15, Math.min(1, 0.55 - z3 * 0.38));
+            const light = Math.max(0.18, Math.min(1, depthShade * (0.55 + 0.55 * rim)));
+
+            const ch = WORD[(idx++) % WORD.length];
+            pts.push({ z: z3, x: sx, y: sy, ch, light, persp, u: b.u });
+          }
+        }
+      }
+
+      pts.sort((a, b) => a.z - b.z);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        const size = Math.max(7, Math.min(14, 10.5 * pt.persp));
+        ctx.font = `600 ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+
+        const r = Math.round(150 + 105 * pt.light);
+        const g = Math.round(18 + 115 * Math.pow(pt.light, 2.4));
+        const b = Math.round(72 + 128 * pt.light);
+        const a = Math.max(0.18, Math.min(0.98, 0.25 + pt.light * 0.75));
+
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+        ctx.fillText(pt.ch, pt.x, pt.y);
       }
 
       requestAnimationFrame(frame);
