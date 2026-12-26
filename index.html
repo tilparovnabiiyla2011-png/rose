@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Для тебя</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0b070d;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    .caption {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255, 190, 215, 0.85);
+      font-size: 14px;
+      letter-spacing: 0.18em;
+      text-transform: lowercase;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="caption">для тебя</div>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const WORD = "для тебя ";
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    let t = 0;
+
+    function draw() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.fillStyle = "#0b070d";
+      ctx.fillRect(0, 0, w, h);
+
+      const bloom = 0.55 + 0.45 * Math.sin(t * 0.9);
+      const rotY = t * 0.45;
+      const scale = Math.min(w, h) * 0.34;
+      const cx = w / 2;
+      const cy = h / 2 + 12;
+
+      const points = [];
+      const layers = 5;
+      const petalsPerLayer = 6;
+      const steps = 28;
+
+      for (let l = 0; l < layers; l++) {
+        const layerRatio = l / (layers - 1);
+        const openAngle = 0.35 + layerRatio * (0.65 + bloom * 0.55);
+        const radiusBase = 0.18 + layerRatio * 0.72;
+
+        for (let p = 0; p < petalsPerLayer; p++) {
+          const basePhi = (p / petalsPerLayer) * Math.PI * 2 + l * 0.55;
+
+          for (let s = 0; s <= steps; s++) {
+            const u = s / steps;
+            const theta = u * Math.PI * 0.85;
+            const r = radiusBase * Math.sin(theta) * (0.7 + 0.3 * Math.sin(u * Math.PI));
+            const cup = Math.pow(u, 1.4) * openAngle;
+
+            let x = r * Math.cos(basePhi);
+            let z = r * Math.sin(basePhi);
+            let y = -Math.cos(theta) * (0.45 + layerRatio * 0.55) + cup * 0.35;
+
+            // Вращение вокруг оси Y
+            const cosR = Math.cos(rotY);
+            const sinR = Math.sin(rotY);
+            const rx = x * cosR - z * sinR;
+            const rz = x * sinR + z * cosR;
+
+            const fov = 2.6;
+            const depth = rz + fov;
+            const proj = fov / Math.max(depth, 0.4);
+
+            const sx = cx + rx * scale * proj;
+            const sy = cy + y * scale * proj;
+
+            const light = Math.max(0.2, Math.min(1, 0.55 + 0.45 * (rx * 0.5 - y * 0.6 + rz * 0.4)));
+            points.push({ sx, sy, rz, light, idx: l * 100 + p * 30 + s });
+          }
+        }
+      }
+
+      // Сортировка от дальних точек к ближним (аналог z-буфера)
+      points.sort((a, b) => a.rz - b.rz);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        const ch = WORD[pt.idx % WORD.length];
+        const size = Math.max(9, Math.min(18, 10 + (pt.rz + 1) * 4));
+        ctx.font = `600 ${size.toFixed(0)}px ui-monospace, monospace`;
+
+        const hue = 335 + pt.light * 18;
+        const sat = 85;
+        const lum = 36 + pt.light * 44;
+        ctx.fillStyle = `hsla(${hue}, ${sat}%, ${lum}%, ${0.45 + pt.light * 0.55})`;
+        ctx.fillText(ch, pt.sx, pt.sy);
+      }
+
+      t += 0.025;
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
